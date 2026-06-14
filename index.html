@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Linear Equation Solver</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0f1117;
+      --surface:   #181c27;
+      --border:    #252b3b;
+      --accent:    #6c63ff;
+      --accent2:   #a78bfa;
+      --text:      #e8eaf0;
+      --muted:     #6b7280;
+      --success:   #34d399;
+      --error:     #f87171;
+      --warn:      #fbbf24;
+      --mono:      'Space Mono', monospace;
+      --sans:      'Space Grotesk', sans-serif;
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    .header .eyebrow {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.18em;
+      color: var(--accent2);
+      text-transform: uppercase;
+      margin-bottom: 0.6rem;
+    }
+    .header h1 {
+      font-size: clamp(1.6rem, 5vw, 2.4rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .header .subtitle {
+      margin-top: 0.5rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* ── Equation display ── */
+    .eq-display {
+      font-family: var(--mono);
+      font-size: clamp(1.1rem, 4vw, 1.6rem);
+      text-align: center;
+      margin-bottom: 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .eq-display .coeff { color: var(--accent2); font-weight: 700; }
+    .eq-display .var   { color: var(--text); }
+    .eq-display .op    { color: var(--muted); }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* ── Input grid ── */
+    .inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .field label {
+      display: block;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+      letter-spacing: 0.06em;
+    }
+    .field label span {
+      color: var(--accent2);
+      font-size: 0.9rem;
+    }
+    .field input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 1.1rem;
+      padding: 0.65rem 0.75rem;
+      text-align: center;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(108,99,255,0.2);
+    }
+    .field input.invalid {
+      border-color: var(--error);
+    }
+
+    /* ── Button ── */
+    .btn {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      padding: 0.85rem;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn:hover  { background: #7c74ff; }
+    .btn:active { transform: scale(0.98); }
+
+    /* ── Result ── */
+    .result {
+      margin-top: 1.5rem;
+      border-radius: 10px;
+      padding: 1.2rem 1.4rem;
+      display: none;
+      animation: fadeIn 0.25s ease;
+    }
+    .result.show { display: block; }
+    .result.solved    { background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.25); }
+    .result.infinite  { background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.25); }
+    .result.none      { background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.25); }
+
+    .result .tag {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+    .result.solved   .tag { color: var(--success); }
+    .result.infinite .tag { color: var(--warn); }
+    .result.none     .tag { color: var(--error); }
+
+    .result .answer {
+      font-family: var(--mono);
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+    .result.solved   .answer { color: var(--success); }
+    .result.infinite .answer { color: var(--warn); }
+    .result.none     .answer { color: var(--error); }
+
+    .result .explanation {
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* ── Steps ── */
+    .steps {
+      margin-top: 1.4rem;
+      display: none;
+    }
+    .steps.show { display: block; }
+    .steps .steps-label {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+    .step-row {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .step-row:last-child { border-bottom: none; }
+    .step-row .step-op {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      min-width: 4.5rem;
+      flex-shrink: 0;
+    }
+    .step-row .step-eq {
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    /* ── Error hint ── */
+    .error-hint {
+      font-size: 0.78rem;
+      color: var(--error);
+      margin-top: 0.4rem;
+      min-height: 1.1rem;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 360px) {
+      .inputs { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <p class="eyebrow">Algebra Tool</p>
+    <h1>Linear Equation Solver</h1>
+    <p class="subtitle">Solve for <em>x</em> in equations of the form <strong>ax + b = c</strong></p>
+  </div>
+
+  <div class="card">
+
+    <!-- Live equation preview -->
+    <div class="eq-display" id="eqPreview">
+      <span class="coeff" id="pA">a</span><span class="var">x</span>
+      <span class="op">+</span>
+      <span class="coeff" id="pB">b</span>
+      <span class="op">=</span>
+      <span class="coeff" id="pC">c</span>
+    </div>
+
+    <div class="inputs">
+      <div class="field">
+        <label><span>a</span> — coefficient</label>
+        <input type="number" id="valA" placeholder="0" step="any"/>
+      </div>
+      <div class="field">
+        <label><span>b</span> — constant</label>
+        <input type="number" id="valB" placeholder="0" step="any"/>
+      </div>
+      <div class="field">
+        <label><span>c</span> — right side</label>
+        <input type="number" id="valC" placeholder="0" step="any"/>
+      </div>
+    </div>
+
+    <div class="error-hint" id="errorHint"></div>
+
+    <button class="btn" onclick="solve()">Solve</button>
+
+    <!-- Result box -->
+    <div class="result" id="result">
+      <div class="tag"  id="resultTag"></div>
+      <div class="answer" id="resultAnswer"></div>
+      <div class="explanation" id="resultExpl"></div>
+    </div>
+
+    <!-- Step-by-step workings -->
+    <div class="steps" id="steps">
+      <div class="steps-label">Step-by-step</div>
+      <div id="stepsContent"></div>
+    </div>
+
+  </div>
+
+  <script>
+    const inputs = ['valA','valB','valC'];
+    const labels = { valA:'a', valB:'b', valC:'c' };
+
+    // Live equation preview
+    inputs.forEach(id => {
+      document.getElementById(id).addEventListener('input', updatePreview);
+    });
+
+    function val(id) {
+      return document.getElementById(id).value.trim();
+    }
+
+    function updatePreview() {
+      const a = val('valA') || 'a';
+      const b = val('valB') || 'b';
+      const c = val('valC') || 'c';
+
+      const bNum = parseFloat(b);
+      const bSign = (!isNaN(bNum) && bNum < 0) ? '−' : '+';
+      const bAbs  = (!isNaN(bNum)) ? Math.abs(bNum) : b;
+
+      document.getElementById('pA').textContent = a;
+      document.getElementById('pB').textContent = (bSign === '−' ? bAbs : b);
+      document.getElementById('pC').textContent = c;
+
+      // Update the operator sign in preview
+      const opEl = document.querySelector('.eq-display .op');
+      if (opEl) opEl.textContent = bSign;
+    }
+
+    function solve() {
+      const errorHint = document.getElementById('errorHint');
+      errorHint.textContent = '';
+
+      // Validate
+      let valid = true;
+      const vals = {};
+      inputs.forEach(id => {
+        const el = document.getElementById(id);
+        const n = parseFloat(el.value);
+        if (el.value.trim() === '' || isNaN(n)) {
+          el.classList.add('invalid');
+          valid = false;
+        } else {
+          el.classList.remove('invalid');
+          vals[id] = n;
+        }
+      });
+
+      if (!valid) {
+        errorHint.textContent = 'Please fill in all three values before solving.';
+        return;
+      }
+
+      const a = vals['valA'], b = vals['valB'], c = vals['valC'];
+
+      const resultBox  = document.getElementById('result');
+      const stepsBox   = document.getElementById('steps');
+      const resultTag  = document.getElementById('resultTag');
+      const resultAns  = document.getElementById('resultAnswer');
+      const resultExpl = document.getElementById('resultExpl');
+      const stepsContent = document.getElementById('stepsContent');
+
+      resultBox.className  = 'result show';
+      stepsBox.className   = 'steps';
+      stepsContent.innerHTML = '';
+
+      function fmt(n) {
+        // Tidy display of numbers
+        return parseFloat(n.toPrecision(10)).toString();
+      }
+
+      if (a === 0) {
+        if (b === c) {
+          resultBox.classList.add('infinite');
+          resultTag.textContent  = 'Infinitely many solutions';
+          resultAns.textContent  = 'x ∈ ℝ';
+          resultExpl.textContent = `With a = 0 the equation reduces to ${b} = ${c}, which is always true. Any real number satisfies it.`;
+        } else {
+          resultBox.classList.add('none');
+          resultTag.textContent  = 'No solution';
+          resultAns.textContent  = '∅';
+          resultExpl.textContent = `With a = 0 the equation reduces to ${b} = ${c}, which is a contradiction. No value of x can satisfy it.`;
+        }
+        return;
+      }
+
+      // Unique solution
+      const x = (c - b) / a;
+      resultBox.classList.add('solved');
+      resultTag.textContent  = 'Unique solution';
+      resultAns.textContent  = `x = ${fmt(x)}`;
+      resultExpl.textContent = `Verified: ${a}×(${fmt(x)}) + ${b} = ${fmt(a * x + b)}`;
+
+      // Build steps
+      stepsBox.className = 'steps show';
+      const steps = [
+        { op: 'Start',      eq: `${a}x + ${b} = ${c}` },
+        { op: '− ${b}',     eq: `${a}x = ${c} − ${b}` },
+        { op: `simplify`,   eq: `${a}x = ${fmt(c - b)}` },
+        { op: `÷ ${a}`,     eq: `x = ${fmt(c - b)} ÷ ${a}` },
+        { op: `solution`,   eq: `x = ${fmt(x)}` },
+      ];
+      // Fix the step label for subtracting b
+      steps[1].op = `subtract ${b}`;
+
+      steps.forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'step-row';
+        row.innerHTML = `<span class="step-op">${s.op}</span><span class="step-eq">${s.eq}</span>`;
+        stepsContent.appendChild(row);
+      });
+    }
+
+    // Allow Enter key to trigger solve
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') solve();
+    });
+  </script>
+</body>
+</html>
